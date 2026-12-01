@@ -314,7 +314,7 @@ export function createViewer(container, opt = {}) {
     // Can a boom lift stand in front of this face? It needs level ground and room. Read the ground 1.5 to 6 m
     // out (fall across and along the face) and how much of the strip 1 to 4 m out has something over 2.5 m
     // tall in it (a neighbour's wall, a tree, a carport). Tom, 2 Dec 2026: a boom only fits where it is level.
-    const maxSlope = opt.boomMaxSlope ?? 0.06;
+    const maxSlope = opt.boomMaxSlope ?? Math.tan(5 * Math.PI / 180); // 5 degrees, 8.7% fall: the most a boom takes (Tom, 2 Dec 2026)
     for (const f of faces) {
       const t = [f.b[0] - f.a[0], f.b[1] - f.a[1]], at = (fr, d) => cellOf(f.a[0] + t[0] * fr + f.n[0] * d, f.a[1] + t[1] * fr + f.n[1] * d);
       let across = 0, nA = 0, blocked = 0, nB = 0;
