@@ -279,7 +279,7 @@
 
 <script src="site.js"></script>
 <script type="module">
-import { createViewer } from './estimator-3d.js?v=20261202f';
+import { createViewer } from './estimator-3d.js?v=20261202k';
 const $ = (id) => document.getElementById(id);
 const money = (n) => '$' + Math.round(n).toLocaleString('en-AU');
 const n1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
@@ -311,6 +311,9 @@ function buildWalls() {
 }
 // ── storeys: sets the height for a size typed in, and checks the 3D reading on an address
 const storeyHeight = (n) => (n <= 1 ? 2.7 : 2.7 + (n - 1) * 3.1);
+// what they tell us is the ceiling: no wall is priced taller than their number of storeys allows
+// (1 storey 3.7 m, 2 storeys 6.8 m ...). 6 or more storeys, or not sure: no cap.
+const storeyCap = () => { const n = +$('storeys').value; return n && n < 6 ? storeyHeight(n) + 1.0 : Infinity; };
 function checkStoreys() {
   const n = +$('storeys').value, note = $('storeyNote');
   note.textContent = ''; note.classList.remove('warn');
@@ -324,6 +327,8 @@ function checkStoreys() {
     note.classList.add('warn');
     note.textContent = `The 3D model reads the walls at about ${n1(typ)} m, which looks more like ${read} storey${read > 1 ? 's' : ''}. If ${n} is right, it may have picked the wrong building: use "Click yours on the model", or correct the wall heights in the list below (about ${n1(storeyHeight(n))} m for ${n} storeys).`;
   } else note.textContent = `That matches the model, which reads the walls at about ${n1(typ)} m.`;
+  const over = faces.filter((x) => x.on !== false && x.h > storeyCap()).length;
+  if (over) note.textContent += ` ${over} wall${over > 1 ? 's' : ''} read taller than ${n} storey${n > 1 ? 's' : ''}, so ${over > 1 ? 'they are' : 'it is'} priced at ${n1(storeyCap())} m.`;
 }
 $('storeys').addEventListener('change', checkStoreys);
 
@@ -385,7 +390,7 @@ $('estForm').addEventListener('submit', (ev) => {
   if (!faces || !faces.some((f) => f.on !== false)) return fail('Pick the address first so we can measure the building, or enter its size.');
   if (!$('name').value.trim() || !$('email').value.trim()) return fail('Please add your name and email so we can send the quotation if you ask for one.');
   const payload = {
-    faces: faces.map((f) => ({ len: Math.round(f.len * 10) / 10, h: f.h, on: f.on !== false, boomOK: f.boomOK !== false, access: f.access || null })),
+    faces: faces.map((f) => ({ len: Math.round(f.len * 10) / 10, h: Math.min(f.h, storeyCap()), on: f.on !== false, boomOK: f.boomOK !== false, access: f.access || null })),
     walls: $('sWalls').checked, eaves: $('sEaves').checked && +$('eave').value > 0, gutters: $('sGutters').checked,
     eave: +$('eave').value, glazing: $('glazing').value, coats: +$('coats').value, deep: $('base').value === 'deep',
     handrail: +$('handrail').value || 0,

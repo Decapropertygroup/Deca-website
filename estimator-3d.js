@@ -283,10 +283,14 @@ export function createViewer(container, opt = {}) {
     found.fit = { cover: Math.round(cover * 100) / 100, shift, fpCells: fp.length, S, res };
     if (slide && (cover < 0.75 || Math.abs(shift[0]) >= 9.9 || Math.abs(shift[1]) >= 9.9)) return 'misfit';
 
-    // Walking in from each face, every steep rise is wall: the gutter of a house, or a podium edge and
-    // then the tower set back behind it. Gentle rises (roof slopes under about 50 degrees) are not, and a
-    // steep drop (a courtyard, or past the ridge) ends the walk.
+    // Wall height, walking in from each face. The wall is the first lift from the ground up onto the
+    // roof: the gutter of a house. Past that, only a real wall counts: at least 1.8 m straight up within
+    // a metre, the face of an upper storey or a tower set back behind a podium. Roof slopes, hips, solar
+    // panels and other bumps do not, and trees (green) are skipped. Without that rule a single storey
+    // house read as two storeys (fixed 2 Dec 2026). A drop of more than 1.5 m (a courtyard, past the
+    // ridge) ends the walk.
     const faces = facesFromRing(R, 0, 0), allG = [], D = Math.min(15, Math.max(3, shortSide(R) / 2));
+    const win = Math.max(1, Math.round(1.0 / res)); // a metre of samples
     for (const f of faces) {
       const t = [f.b[0] - f.a[0], f.b[1] - f.a[1]], nS = Math.max(2, Math.round(f.len / 0.75)), gs = [], ts = [];
       for (let s = 0; s < nS; s++) {
@@ -295,18 +299,40 @@ export function createViewer(container, opt = {}) {
         if (gi < 0 || !Number.isFinite(G[gi])) continue;
         const g = G[gi];
         gs.push(g);
-        let prev = g, rise = 0;
-        for (let d = -1; d <= D; d += res) {
+        // the height profile inward from the edge, trees dropped, then smoothed (median of three)
+        const raw = [];
+        for (let d = 0; d <= D; d += res) {
           const ci = cellOf(m[0] - f.n[0] * d, m[1] - f.n[1] * d);
           if (ci < 0) break;
-          const hv = d < 0 ? G[ci] : H[ci]; // outside the outline: the smoothed ground, so fences and cars do not count
-          if (!Number.isFinite(hv)) continue;
-          const step = hv - prev;
-          if (step / res > 1.2) rise += step;
-          else if (step / res < -1.2 && step < -1.5 && rise > 1.8) break;
-          prev = hv;
+          raw.push(Number.isFinite(H[ci]) && !green[ci] ? H[ci] : NaN);
         }
-        if (rise > 1.8) ts.push(g + rise);
+        const P = raw.map((v, i) => { const w = [raw[i - 1], v, raw[i + 1]].filter(Number.isFinite).sort((a, b) => a - b); return w.length ? w[Math.floor(w.length / 2)] : NaN; });
+        // first lift onto the roof: the first point more than 1.8 m above the ground, settled over the
+        // next metre (the lowest reading there, so a gutter lip or a bump does not count)
+        let i0 = P.findIndex((v) => v - g > 1.8);
+        if (i0 < 0 || i0 * res > 3) continue; // nothing raised at the edge: no wall here
+        const settle = P.slice(i0, i0 + win + 1).filter(Number.isFinite);
+        let top = Math.min(...settle), i = i0 + win;
+        // the outline can sit a little inside the real roof edge (survey offset), which would start the
+        // walk part way up the roof slope: the gutter is the lowest roof found within 2 m either side.
+        // Low-rise only (under 9 m): beside a tower the lower roofs are balconies and podiums, not its gutter.
+        if (top - g <= 9) for (let d = -2; d <= 2; d += res) {
+          const ci = cellOf(m[0] - f.n[0] * d, m[1] - f.n[1] * d);
+          if (ci >= 0 && Number.isFinite(H[ci]) && !green[ci] && H[ci] - g > 1.8 && H[ci] < top) top = H[ci];
+        }
+        // further walls: a rise of 1.8 m or more within a metre, measured from where the roof sits
+        while (i + win < P.length) {
+          const a = P[i], b = P[i + win];
+          if (!Number.isFinite(a) || !Number.isFinite(b)) { i++; continue; }
+          if (b - a < -1.5) break;
+          if (b - a >= 1.8) {
+            const up = P.slice(i + win, i + 2 * win + 1).filter(Number.isFinite);
+            const level = up.length ? Math.min(...up) : b;
+            top += Math.max(0, level - a); i += 2 * win; continue;
+          }
+          i++;
+        }
+        if (top - g > 1.8) ts.push(top);
       }
       allG.push(...gs);
       if (gs.length && ts.length >= Math.max(1, nS / 3)) { f.ground = median(gs); f.top = median(ts); f.h = f.top - f.ground; f.measured = true; }
@@ -342,6 +368,9 @@ export function createViewer(container, opt = {}) {
     const typical = median(meas.flatMap((f) => Array(Math.max(1, Math.round(f.len))).fill(f.h)));
     for (const f of faces) {
       if (!f.measured) { f.ground = median(allG); f.h = typical; }
+      // a short wall reading far taller than the building is a notch in the outline that sits inside the
+      // roof, not a real wall: give it the building's typical height
+      else if (f.len < 5 && f.h > typical + 2.5) { f.h = typical; f.measured = false; }
       f.h = Math.round(f.h * 10) / 10;
       f.on = f.h >= 2.0;
     }
