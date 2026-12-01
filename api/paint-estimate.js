@@ -78,6 +78,8 @@ function estimate(input) {
     rope.detail = `${n0(q.rope + q.wall)} m², mostly by rope access on faces over 15 m, anchorage tested and certified`;
     lines = lines.filter((l) => l !== walls);
   }
+  const gut = lines.find((l) => l.key === 'gutters');
+  if (rope && gut && gut.amount < 250) { rope.amount += gut.amount; lines = lines.filter((l) => l !== gut); }
   lines = lines.map(({ key, ...l }) => l);
   const works = lines.reduce((s, l) => s + l.amount, 0);
   const fee = round10(works * MODEL.fee);
