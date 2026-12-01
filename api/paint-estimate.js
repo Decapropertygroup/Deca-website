@@ -70,7 +70,15 @@ function estimate(input) {
     prelim: 'Protection of paths, gardens and glazing, preparation materials, daily and final clean',
     access: 'Boom lift for the faces above ladder height, delivered and collected',
   };
-  const lines = p.lines.map((l) => ({ label: l.label, detail: detail[l.key] || '', amount: round10(l.sell) }));
+  let lines = p.lines.map((l) => ({ key: l.key, label: l.label, detail: detail[l.key] || '', amount: round10(l.sell) }));
+  // on a tower, a sliver of low wall (a podium notch) reads oddly as its own line: fold it into the rope work
+  const walls = lines.find((l) => l.key === 'walls'), rope = lines.find((l) => l.key === 'rope');
+  if (walls && rope && q.wall < 0.05 * q.rope) {
+    rope.amount += walls.amount;
+    rope.detail = `${n0(q.rope + q.wall)} m², mostly by rope access on faces over 15 m, anchorage tested and certified`;
+    lines = lines.filter((l) => l !== walls);
+  }
+  lines = lines.map(({ key, ...l }) => l);
   const works = lines.reduce((s, l) => s + l.amount, 0);
   const fee = round10(works * MODEL.fee);
   if (fee > 0) lines.push({ label: 'Project management', detail: 'Programme, supervision, quality checks and handover', amount: fee });
