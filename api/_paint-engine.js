@@ -44,8 +44,8 @@ function takeoff(faces, opts, R) {
     q.wallMid += wl * clamp(h - 3, 0, 3) * (1 - glass);
     q.wallHigh += wl * Math.max(h - 6, 0) * (1 - glass);
     if (acc === 'boom') q.boomFaceLen += f.len;
-    // scaffold runs the face plus a bay round each end and a lift above the gutter for the edge protection
-    if (acc === 'scaffold') { q.scaffFaceLen += f.len; q.scaffArea += (f.len + 1.5) * (h + 1); }
+    // scaffold runs the face, 5% more for the returns round the corners, and a lift above the gutter for the edge protection
+    if (acc === 'scaffold') { q.scaffFaceLen += f.len; q.scaffArea += f.len * 1.05 * (h + 1); }
     const low = h <= R.lowEdge;
     if (low) { q.gutterLow += f.len; q.eaveLow += f.len * e; } else { q.gutterHigh += f.len; q.eaveHigh += f.len * e; }
   }

@@ -82,6 +82,16 @@ function estimate(input) {
   }
   const subtotal = Math.round(p.exGst / 100) * 100;
 
+  // Safety rail: a price far above what a repaint costs per m2 of wall means the access read off the model
+  // is not to be trusted (a stepped or terraced building, walkways and lower roofs built onto the walls).
+  // Then show no number and ask for the building to be sent in.
+  const area = q.wall + q.rope;
+  if (area > 0 && subtotal / area > (MODEL.maxPerM2 || 110))
+    return {
+      ok: true, review: true, area: Math.round(area), tallest: Math.round(q.maxH * 10) / 10, included,
+      message: 'Access round this building is more involved than we can read off a 3D model, so we would rather not put a number on it here. Send it to us and we will price it properly.',
+    };
+
   const notes = [];
   if (coats === 1) notes.push('One coat over sound existing paint in a similar colour. A colour change, or paint that is chalking or peeling, needs two, so switch to two coats above.');
   if (q.rope > 0) notes.push('Faces over 15 m are priced by rope access. If the building already has a certified anchor system we use it, and the anchorage allowance comes down.');

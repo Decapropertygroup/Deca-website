@@ -470,7 +470,7 @@ export function createViewer(container, opt = {}) {
     }
     if (!loopBest) return { error: 'could not trace the outline' };
     const pts = loopBest.map(([x, y]) => { const u = ux0 + x * g, v = uy0 + y * g; return [u * c - v * s_, u * s_ + v * c]; });
-    return { outline: mergeShort(simplifyRing(pts, 0.75), 1.2) };
+    return { outline: mergeShort(simplifyRing(pts, 0.75), 2.0) };
   }
   const detectAny = (cx = 0, cy = 0) => { let d = detect(60, cx, cy); if (d.tooSmall) d = detect(140, cx, cy); if (d.tooSmall) d = { error: 'the building is bigger than the area searched' }; return d; };
   function runAutoDetect() {
