@@ -314,7 +314,7 @@ export function createViewer(container, opt = {}) {
     // Can a boom lift stand in front of this face? Tom, 2 Dec 2026: it needs a 2 m clear strip in front of the
     // wall, and that ground can fall 5 degrees at most. Along the face, every metre is checked: the strip from
     // the wall out to 2 m (past the eave line) must have nothing over 1.2 m tall in it (a fence, a garden
-    // wall, a tree, a carport). The fall is read across that strip and along the face. A boom can work round
+    // wall, a carport, a neighbour; plants do not count, a boom works over beds and round trees). The fall is read across that strip and along the face. A boom can work round
     // a short obstruction, so the face passes when at least 70% of its length is clear.
     const maxSlope = opt.boomMaxSlope ?? Math.tan(5 * Math.PI / 180); // 5 degrees, 8.7% fall: the most a boom takes
     const clearW = opt.boomClear ?? 2.0;
@@ -327,7 +327,7 @@ export function createViewer(container, opt = {}) {
         const i1 = at(fr, 0.5), i2 = at(fr, 0.5 + clearW);
         if (i1 >= 0 && i2 >= 0 && Number.isFinite(G[i1]) && Number.isFinite(G[i2])) { across = Math.max(across, Math.abs(G[i2] - G[i1]) / clearW); nA++; }
         let clear = true;
-        for (let d = 0.5; d <= 0.5 + clearW; d += res) { const ci = at(fr, d); if (ci >= 0 && Number.isFinite(H[ci]) && H[ci] - G[ci] > 1.2) { clear = false; break; } }
+        for (let d = 0.5; d <= 0.5 + clearW; d += res) { const ci = at(fr, d); if (ci >= 0 && Number.isFinite(H[ci]) && H[ci] - G[ci] > 1.2 && !green[ci]) { clear = false; break; } }
         if (clear) clearN++;
       }
       const e1 = at(0.1, 1.5), e2 = at(0.9, 1.5);
