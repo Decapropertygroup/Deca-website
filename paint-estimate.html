@@ -232,7 +232,7 @@
     <div class="card" style="margin-top:2rem">
       <h3 class="form-h">How the building is measured</h3>
       <p class="caption">The outline comes from the Queensland Government's building footprints, lined up on Google's 3D model of the street. Where that outline does not fit one building, or outside Queensland, the outline is taken off the 3D model itself, and you can always trace it yourself. Every wall is then measured on its own: its length along the roof line, and the height from the gutter or parapet down to the ground in front of it, so a building on a slope gets a taller wall on the low side.</p>
-      <p class="caption" style="margin-top:.8rem">Walls up to 6 m are painted off ladders. Taller walls go on a boom lift where the ground in front of them is level and clear, and on scaffold where it is not. Anything over 15 m is done by rope access. We do not use swing stages.</p>
+      <p class="caption" style="margin-top:.8rem">Walls up to about 6 m are painted off ladders. Taller walls go on a boom lift where the ground in front of them is level and clear, and on scaffold where it is not. Anything over 15 m is done by rope access. We do not use swing stages.</p>
     </div>
 
     <div class="card" style="margin-top:2rem">
@@ -298,7 +298,7 @@ function buildWalls() {
   $('wallsBox').hidden = !faces || !faces.length;
   if (!faces) return;
   // access shown in plain words; the person can correct it (a boom can't get down a side passage, say)
-  const autoAcc = (f) => f.h <= 6 ? 'Ladders' : f.h > 15 ? 'Rope access' : f.boomOK === false ? 'Scaffold' : 'Boom lift';
+  const autoAcc = (f) => f.h <= 6.5 ? 'Ladders' : f.h > 15 ? 'Rope access' : f.boomOK === false ? 'Scaffold' : 'Boom lift';
   const accSel = (f, i) => `<select data-acc="${i}"><option value="">${autoAcc(f)}</option>` +
     [['ladder', 'Ladders'], ['boom', 'Boom lift'], ['scaffold', 'Scaffold'], ['rope', 'Rope access']].filter(([v, t]) => t !== autoAcc(f))
       .map(([v, t]) => `<option value="${v}" ${f.access === v ? 'selected' : ''}>${t}</option>`).join('') + '</select>';
