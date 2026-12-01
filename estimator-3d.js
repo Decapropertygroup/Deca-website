@@ -76,9 +76,9 @@ export const boxFaces = (L, W, H) => facesFromRing([[-L / 2, -W / 2], [L / 2, -W
 const n1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
 // Queensland Government (QRA) building footprints: free, no key, CORS open
-async function qldFootprint(lat, lon) {
+async function qldFootprint(lat, lon, radius = 25) {
   const base = 'https://gisservices.qra.qld.gov.au/arcgis/rest/services/Foundation_Data/Queensland_Building_Footprints/FeatureServer/0/query';
-  const q = `?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=25&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=Building_Area&outSR=4326&f=geojson`;
+  const q = `?geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&distance=${radius}&units=esriSRUnit_Meter&spatialRel=esriSpatialRelIntersects&outFields=Building_Area&outSR=4326&f=geojson`;
   const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 8000);
   const r = await fetch(base + q, { signal: ac.signal }); clearTimeout(to);
   if (!r.ok) return null;
@@ -89,7 +89,7 @@ async function qldFootprint(lat, lon) {
     return { ring, hit: inside([0, 0], ring), dist: Math.hypot(cx, cy), area: f.properties.Building_Area || shoelace(ring) };
   }).sort((a, b) => (b.hit - a.hit) || (a.dist - b.dist));
   if (!cands.length) return null;
-  return { outline: cands[0].ring, area: cands[0].area };
+  return { outline: cands[0].ring, area: cands[0].area, hit: cands[0].hit, all: cands.map((c) => ({ ring: c.ring, area: c.area })) };
 }
 
 // options: { key, onStatus(text), onFaces(faces, info), onFaceClick(i), style: 'paint'|'plain', ropeAbove, background }
@@ -124,7 +124,7 @@ export function createViewer(container, opt = {}) {
   const edgeMat = new THREE.LineBasicMaterial({ color: '#b8afa4' });
 
   // ── state
-  let found = null, mode = 'address', box = null, placeName0 = '', lat0 = 0, lon0 = 0, picking = false;
+  let found = null, mode = 'address', box = null, placeName0 = '', lat0 = 0, lon0 = 0, picking = false, nearby = [];
   let tiles = null, groundSet = false, lastGround = 0, groundStable = 0, roughDone = false;
   let autoTries = 99, autoReadyAt = 0, measureAt = Infinity, idleSince = 0, labels = [];
   const tilesHolder = new THREE.Group(); tilesHolder.rotation.x = Math.PI / 2; scene.add(tilesHolder); // tiles are Y-up, we are Z-up
@@ -605,20 +605,43 @@ export function createViewer(container, opt = {}) {
     // start high: before the ground is known the real surface can be anywhere from sea level to 1,600 m
     camera.position.set(-400, -600, 2200); controls.target.set(0, 0, 200);
     status('Loading the 3D model and finding the building...');
-    const fp = await qldFootprint(g.lat, g.lon).catch(() => null);
+    const fp = await qldFootprint(g.lat, g.lon, 60).catch(() => null);
     const name = g.name.split(',').slice(0, 2).join(',');
-    if (fp) { found = { outline: simplifyRing(fp.outline, 0.25), name, source: 'qld', fpArea: fp.area }; autoTries = 99; status(`${name}. Measuring every wall off Google's 3D model...`); }
+    nearby = []; clearNearby();
+    if (fp && fp.hit) { found = { outline: simplifyRing(fp.outline, 0.25), name, source: 'qld', fpArea: fp.area }; autoTries = 99; status(`${name}. Measuring every wall off Google's 3D model...`); }
+    else if (fp && fp.all.length) {
+      nearby = fp.all; autoTries = 99;
+      status(`${name}. This address points at the whole complex, not one building. Once the model loads, click the roof of your building (the outlined ones are the buildings we know of).`);
+    }
     else { autoTries = 0; autoReadyAt = performance.now() + 4000; status(`${name}. Finding the building on Google's 3D model...`); }
   }
 
+  let nearGroup = new THREE.Group(); scene.add(nearGroup);
+  const nearMat = new THREE.LineBasicMaterial({ color: '#e8501a', depthTest: false, transparent: true });
+  function clearNearby() { scene.remove(nearGroup); nearGroup = new THREE.Group(); scene.add(nearGroup); }
+  function drawNearby() {
+    clearNearby();
+    for (const c of nearby) {
+      const z = (hitInfo((c.ring[0][0] + c.ring[1][0]) / 2, (c.ring[0][1] + c.ring[1][1]) / 2) || { z: 6 }).z + 0.3;
+      const pts = c.ring.concat([c.ring[0]]).map(([x, y]) => new THREE.Vector3(x, y, z));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), nearMat); line.renderOrder = 20; nearGroup.add(line);
+    }
+  }
   // the person clicked their building: outline from the footprint under the click, else off the model there
   async function pickAt(x, y) {
     picking = false;
     const lat = lat0 + y / M_PER_DEG_LAT, lon = lon0 + x / (Math.cos(lat0 * Math.PI / 180) * 111320);
     const name = placeName0.split(',').slice(0, 2).join(',');
     status('Measuring the building you picked...');
+    const near = nearby.find((c) => inside([x, y], c.ring));
+    if (near) {
+      found = { outline: simplifyRing(near.ring, 0.25), name, source: 'qld', fpArea: near.area, picked: [x, y] };
+      nearby = []; clearNearby(); lookDown(found.outline); measureAt = performance.now() + 2500;
+      return;
+    }
     const fp = await qldFootprint(lat, lon).catch(() => null);
-    if (fp && inside([0, 0], fp.outline)) {
+    if (fp && fp.hit) {
+      nearby = []; clearNearby();
       found = { outline: simplifyRing(fp.outline.map(([u, v]) => [u + x, v + y]), 0.25), name, source: 'qld', fpArea: fp.area, picked: [x, y] };
       lookDown(found.outline); measureAt = performance.now() + 2500;
       return;
@@ -658,6 +681,7 @@ export function createViewer(container, opt = {}) {
           if (!groundSet && groundStable >= 2) {
             groundSet = true; pin.visible = !found;
             if (found) { lookDown(found.outline); measureAt = now + 2500; }
+            else if (nearby.length) { picking = true; pin.visible = true; lookDown(nearby.flatMap((c) => c.ring).concat([[0, 0]])); setTimeout(drawNearby, 3000); }
           }
         }
       }
