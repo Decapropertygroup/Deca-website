@@ -89,7 +89,36 @@ async function qldFootprint(lat, lon, radius = 25) {
     return { ring, hit: inside([0, 0], ring), dist: Math.hypot(cx, cy), area: f.properties.Building_Area || shoelace(ring) };
   }).sort((a, b) => (b.hit - a.hit) || (a.dist - b.dist));
   if (!cands.length) return null;
-  return { outline: cands[0].ring, area: cands[0].area, hit: cands[0].hit, all: cands.map((c) => ({ ring: c.ring, area: c.area })) };
+  return { outline: cands[0].ring, area: cands[0].area, hit: cands[0].hit, all: cands.map((c) => ({ ring: c.ring, area: c.area })), src: 'Queensland Government' };
+}
+
+// OpenStreetMap building outlines (Overpass): the rest of Australia, where Queensland's data stops. Many new
+// estates have every house drawn and numbered. A house whose number and street match the address wins even
+// when the pin sits on the footpath. Free, no key, CORS open; two servers because the main one gets busy.
+async function osmFootprint(lat, lon, radius = 25, name = '') {
+  const q = `[out:json][timeout:12];way["building"](around:${radius},${lat},${lon});out geom;`;
+  // ask both servers at once and take the first good answer (either can be slow or busy), 25 s at most
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+  const ask = (u) => fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('busy')))).then((j) => (j && j.elements ? j : Promise.reject(new Error('bad'))));
+  const gj = await Promise.any(['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'].map(ask)).catch(() => null);
+  clearTimeout(to); ac.abort();
+  if (!gj) return null;
+  const m = /^\s*(?:[\w-]+\s*\/\s*)?(\d+[a-z]?)\s+([^,]+)/i.exec(name || ''), num = m && m[1].toLowerCase(), street = m && m[2].trim().toLowerCase().split(/\s+/)[0];
+  const cands = (gj.elements || []).filter((w) => w.type === 'way' && w.geometry && w.geometry.length > 3).map((w) => {
+    const ring = w.geometry.map((g) => toLocal(g.lat, g.lon, lat, lon)).slice(0, -1), t = w.tags || {};
+    const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cy = ring.reduce((a, p) => a + p[1], 0) / ring.length;
+    const match = !!(num && (t['addr:housenumber'] || '').toLowerCase() === num && (t['addr:street'] || '').toLowerCase().startsWith(street));
+    return { ring, hit: inside([0, 0], ring) || match, match, dist: Math.hypot(cx, cy), area: shoelace(ring) };
+  }).filter((c) => c.area > 15).sort((a, b) => (b.match - a.match) || (b.hit - a.hit) || (a.dist - b.dist));
+  if (!cands.length) return null;
+  return { outline: cands[0].ring, area: cands[0].area, hit: cands[0].hit, all: cands.map((c) => ({ ring: c.ring, area: c.area, src: 'OpenStreetMap' })), src: 'OpenStreetMap' };
+}
+// Queensland first; anywhere it has nothing to say, OpenStreetMap
+async function footprint(lat, lon, radius = 25, name = '') {
+  const qld = await qldFootprint(lat, lon, radius).catch(() => null);
+  if (qld && qld.all.length) return qld;
+  return osmFootprint(lat, lon, radius, name).catch(() => null);
 }
 
 // options: { key, onStatus(text), onFaces(faces, info), onFaceClick(i), style: 'paint'|'plain', ropeAbove, background }
@@ -382,7 +411,7 @@ export function createViewer(container, opt = {}) {
       outline: R, faces, base, cover, roofArea: shoelace(R), pitch: Math.round(pitch), ridge: ridgeZ - base, shift: Math.hypot(...shift),
       typical, lo: Math.min(...hs), hi: Math.max(...hs), fall: pct(allG, 0.9) - base,
     });
-    const src = found.source === 'qld' ? 'Outline from the Queensland Government building footprint' + (found.shift > 0.4 ? `, lined up on Google's 3D model (moved ${n1(found.shift)} m). ` : '. ')
+    const src = found.source === 'qld' ? 'Outline from the ' + (found.fpSrc || 'Queensland Government') + ' building footprint' + (found.fpSrc === 'OpenStreetMap' ? ' (© OpenStreetMap contributors)' : '') + (found.shift > 0.4 ? `, lined up on Google's 3D model (moved ${n1(found.shift)} m). ` : '. ')
       : found.source === 'trace' ? 'Outline traced by hand. ' : (found.note || "Outline picked off Google's 3D model. ");
     status(`${found.name}. ${src}${faces.length} walls measured one by one: gutter ${n1(typical)} m typical` +
       (found.hi - found.lo > 0.6 ? `, ${n1(found.lo)} to ${n1(found.hi)} m` : '') + (found.fall > 1.5 ? `, the ground falls ${n1(found.fall)} m across the site` : '') + '.');
@@ -636,15 +665,19 @@ export function createViewer(container, opt = {}) {
     // start high: before the ground is known the real surface can be anywhere from sea level to 1,600 m
     camera.position.set(-400, -600, 2200); controls.target.set(0, 0, 200);
     status('Loading the 3D model and finding the building...');
-    const fp = await qldFootprint(g.lat, g.lon, 60).catch(() => null);
+    autoTries = 99; // no guessing off the model while the outline lookups are out
+    const fp = await footprint(g.lat, g.lon, 60, g.name).catch(() => null);
     const name = g.name.split(',').slice(0, 2).join(',');
     nearby = []; clearNearby();
-    if (fp && fp.hit) { found = { outline: simplifyRing(fp.outline, 0.25), name, source: 'qld', fpArea: fp.area }; autoTries = 99; status(`${name}. Measuring every wall off Google's 3D model...`); }
+    if (fp && fp.hit) { found = { outline: simplifyRing(fp.outline, 0.25), name, source: 'qld', fpSrc: fp.src, fpArea: fp.area }; autoTries = 99; status(`${name}. Measuring every wall off Google's 3D model...`); }
     else if (fp && fp.all.length) {
       nearby = fp.all; autoTries = 99;
       status(`${name}. This address points at the whole complex, not one building. Once the model loads, click the roof of your building (the outlined ones are the buildings we know of).`);
     }
     else { autoTries = 0; autoReadyAt = performance.now() + 4000; status(`${name}. Finding the building on Google's 3D model...`); }
+    // a slow outline lookup can come back after the ground has settled: carry on from there
+    if (groundSet && found) { lookDown(found.outline); measureAt = performance.now() + 2500; }
+    else if (groundSet && nearby.length) { picking = true; pin.visible = true; lookDown(nearby.flatMap((c) => c.ring).concat([[0, 0]])); setTimeout(drawNearby, 3000); }
   }
 
   let nearGroup = new THREE.Group(); scene.add(nearGroup);
@@ -668,14 +701,14 @@ export function createViewer(container, opt = {}) {
     const near = nearby.find((c) => inside([x, y], c.ring)) ||
       nearby.map((c) => ({ c, d: Math.min(...c.ring.map(([u, v]) => Math.hypot(u - x, v - y))) })).filter((o) => o.d < 6).sort((a, b) => a.d - b.d).map((o) => o.c)[0];
     if (near) {
-      found = { outline: simplifyRing(near.ring, 0.25), name, source: 'qld', fpArea: near.area, picked: [x, y] };
+      found = { outline: simplifyRing(near.ring, 0.25), name, source: 'qld', fpSrc: near.src, fpArea: near.area, picked: [x, y] };
       nearby = []; clearNearby(); lookDown(found.outline); measureAt = performance.now() + 2500;
       return;
     }
-    const fp = await qldFootprint(lat, lon).catch(() => null);
+    const fp = await footprint(lat, lon).catch(() => null);
     if (fp && fp.hit) {
       nearby = []; clearNearby();
-      found = { outline: simplifyRing(fp.outline.map(([u, v]) => [u + x, v + y]), 0.25), name, source: 'qld', fpArea: fp.area, picked: [x, y] };
+      found = { outline: simplifyRing(fp.outline.map(([u, v]) => [u + x, v + y]), 0.25), name, source: 'qld', fpSrc: fp.src, fpArea: fp.area, picked: [x, y] };
       lookDown(found.outline); measureAt = performance.now() + 2500;
       return;
     }
@@ -723,7 +756,7 @@ export function createViewer(container, opt = {}) {
         const r = measure(found.source === 'qld' && !found.shift);
         if (r === 'misfit') {
           const area = Math.round(found.fpArea || 0), pk = found.picked || [0, 0], d = detectAny(pk[0], pk[1]); found.detect = d.error || 'ok';
-          if (d.outline) { lookDown(d.outline); found = { outline: d.outline, name: found.name, source: 'model', picked: found.picked, note: `The Queensland Government outline here (${area} m²) does not sit on one building, so the outline was taken off Google's 3D model. ` }; measureAt = now + 2500; }
+          if (d.outline) { lookDown(d.outline); found = { outline: d.outline, name: found.name, source: 'model', picked: found.picked, note: `The ${found.fpSrc || 'Queensland Government'} outline here (${area} m²) does not sit on one building, so the outline was taken off Google's 3D model. ` }; measureAt = now + 2500; }
           else { found.faces = []; picking = true; status(`${found.name}. Couldn't find the building at the address pin. Click the roof of the building on the model, or trace it.`); }
         } else if (!r) status('Still sharpening the 3D model...');
       }
