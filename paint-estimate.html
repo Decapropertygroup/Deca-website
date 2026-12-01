@@ -32,7 +32,10 @@
   .checks{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-top:.3rem}
   .checks label{display:flex;gap:.45rem;align-items:center;font-weight:400}
   details summary{cursor:pointer;font-weight:600;margin-top:.8rem}
-  @media(max-width:680px){.viewer{height:340px}}
+  .sv{height:260px;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin:.8rem 0 .3rem;background:#eef1f4}
+  .storey-note{margin-top:.4rem}
+  .storey-note.warn{color:#a3360c}
+  @media(max-width:680px){.viewer{height:340px}.sv{height:220px}}
 </style>
 <script type="importmap">
 { "imports": {
@@ -90,6 +93,23 @@
         <div class="legend">wall <i style="background:#f4b48c"></i>to 3 m <i style="background:#e8501a"></i>3 to 6 m <i style="background:#8f2a08"></i>over 6 m <i style="background:#4b5d6b"></i>by rope</div>
       </div>
       <p class="caption find-status" id="findStatus">Start typing the address and pick it from the list. Finding and measuring the building takes about half a minute.</p>
+      <div class="field" style="margin:.6rem 0">
+        <label for="storeys">How many storeys is the building?</label>
+        <select id="storeys">
+          <option value="" selected>Not sure</option>
+          <option value="1">1 storey</option>
+          <option value="2">2 storeys</option>
+          <option value="3">3 storeys</option>
+          <option value="4">4 storeys</option>
+          <option value="5">5 storeys</option>
+          <option value="6">6 storeys or more</option>
+        </select>
+        <p class="caption storey-note" id="storeyNote"></p>
+      </div>
+      <div id="svBox" hidden>
+        <div class="sv" id="sv"></div>
+        <p class="caption">Street View from the nearest road. Drag to look around and check it is the right building.</p>
+      </div>
       <div class="btn-row">
         <button type="button" class="btn btn-outline btn-sm" id="pick">Wrong building? Click yours on the model</button>
         <button type="button" class="btn btn-outline btn-sm" id="trace">Trace it</button>
@@ -101,7 +121,8 @@
           <div class="field"><label for="bl">Building length (m)</label><input type="number" id="bl" min="2" step="0.5" value="30"/></div>
           <div class="field"><label for="bw">Building width (m)</label><input type="number" id="bw" min="2" step="0.5" value="15"/></div>
         </div>
-        <div class="field"><label for="bh">Height to the gutter or parapet (m)</label><input type="number" id="bh" min="2" step="0.5" value="9"/></div>
+        <div class="field"><label for="bh">Height to the gutter or parapet (m)</label><input type="number" id="bh" min="2" step="0.5" value="9"/>
+          <span class="caption">Set from the number of storeys above. Change it if you know the height.</span></div>
       </div>
 
       <details id="wallsBox" hidden>
@@ -268,7 +289,7 @@ let placeName = '', mode = 'address';
 const viewer = createViewer($('view'), {
   key: KEY, style: 'paint', ropeAbove: 15, attribution: $('attrib'), background: '#eef1f4',
   onStatus: (t) => { $('findStatus').textContent = t; },
-  onFaces: () => { $('hint').hidden = true; buildWalls(); },
+  onFaces: () => { $('hint').hidden = true; buildWalls(); checkStoreys(); },
   onFaceClick: (i) => { $('wallsBox').open = true; const row = document.querySelector(`#walls tr[data-i="${i}"]`); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.style.background = '#fde3d6'; setTimeout(() => (row.style.background = ''), 1500); } },
 });
 
@@ -288,13 +309,51 @@ function buildWalls() {
   $('walls').querySelectorAll('[data-h]').forEach((el) => el.addEventListener('input', () => { faces[+el.dataset.h].h = Math.max(0, +el.value || 0); viewer.draw(); }));
   $('walls').querySelectorAll('[data-on]').forEach((el) => el.addEventListener('change', () => { faces[+el.dataset.on].on = el.checked; viewer.draw(); }));
 }
+// ── storeys: sets the height for a size typed in, and checks the 3D reading on an address
+const storeyHeight = (n) => (n <= 1 ? 2.7 : 2.7 + (n - 1) * 3.1);
+function checkStoreys() {
+  const n = +$('storeys').value, note = $('storeyNote');
+  note.textContent = ''; note.classList.remove('warn');
+  if (!n) return;
+  if (mode === 'box') { $('bh').value = storeyHeight(n).toFixed(1); useBox(); return; }
+  const f = viewer.found, faces = viewer.faces;
+  if (!f || !faces || !faces.length) return;
+  const typ = f.typical || 0, lo = storeyHeight(n) - 1.6, hi = storeyHeight(n) + 2.2 + (n >= 6 ? 30 : 0);
+  if (typ && (typ < lo || typ > hi)) {
+    const read = Math.max(1, Math.round((typ - 2.7) / 3.1) + 1);
+    note.classList.add('warn');
+    note.textContent = `The 3D model reads the walls at about ${n1(typ)} m, which looks more like ${read} storey${read > 1 ? 's' : ''}. If ${n} is right, it may have picked the wrong building: use "Click yours on the model", or set every wall to about ${n1(storeyHeight(n))} m in the list below.`;
+  } else note.textContent = `That matches the model, which reads the walls at about ${n1(typ)} m.`;
+}
+$('storeys').addEventListener('change', checkStoreys);
+
+// ── Street View of the address, pointed at it, so the person can see it is the right building
+const bearing = (a, b) => {
+  const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+};
+async function showStreetView(lat, lng) {
+  $('svBox').hidden = true;
+  try {
+    const { StreetViewService, StreetViewPanorama } = await google.maps.importLibrary('streetView');
+    const { data } = await new StreetViewService().getPanorama({ location: { lat, lng }, radius: 80, sources: ['outdoor'], preference: 'nearest' });
+    const from = data.location.latLng, at = { lat: from.lat(), lng: from.lng() };
+    $('svBox').hidden = false;
+    new StreetViewPanorama($('sv'), {
+      pano: data.location.pano, pov: { heading: bearing(at, { lat, lng }), pitch: 8 }, zoom: 0,
+      addressControl: false, linksControl: true, fullscreenControl: true, motionTracking: false, motionTrackingControl: false,
+    });
+  } catch (e) { $('svBox').hidden = true; } // no Street View near this address
+}
+
 function useBox() {
   mode = 'box'; $('hint').hidden = true;
   viewer.setBox(+$('bl').value || 0, +$('bw').value || 0, +$('bh').value || 0);
   $('findStatus').textContent = 'A simple box of the size entered. Untick any wall that is not being painted.';
   buildWalls();
 }
-$('manualBtn').addEventListener('click', () => { $('manual').hidden = false; useBox(); });
+$('manualBtn').addEventListener('click', () => { $('manual').hidden = false; if (+$('storeys').value) $('bh').value = storeyHeight(+$('storeys').value).toFixed(1); useBox(); });
 ['bl', 'bw', 'bh'].forEach((id) => $(id).addEventListener('input', useBox));
 $('trace').addEventListener('click', () => { mode = 'address'; viewer.trace(); $('manual').hidden = true; });
 $('pick').addEventListener('click', () => { mode = 'address'; viewer.pick(); $('manual').hidden = true; });
@@ -302,6 +361,8 @@ $('pick').addEventListener('click', () => { mode = 'address'; viewer.pick(); $('
 if (KEY) {
   viewer.autofill($('acBox'), (place) => {
     mode = 'address'; placeName = place.name; $('manual').hidden = true; $('hint').hidden = true; $('wallsBox').hidden = true;
+    $('storeyNote').textContent = '';
+    showStreetView(place.lat, place.lon);
     viewer.find(place).catch((e) => { $('findStatus').textContent = 'Lookup failed: ' + e.message; });
   }).catch(() => {
     $('acBox').hidden = true; $('addr').hidden = false;
@@ -340,7 +401,7 @@ $('estForm').addEventListener('submit', (ev) => {
     .catch(() => { btn.disabled = false; btn.textContent = 'Get my estimate'; fail('We could not reach the estimator just then. Please try again, or call 07 5571 0997.'); });
 });
 
-function where() { return mode === 'box' ? `${$('bl').value} x ${$('bw').value} m building, ${$('bh').value} m high (size entered)` : (placeName || 'address not given'); }
+function where() { return (mode === 'box' ? `${$('bl').value} x ${$('bw').value} m building, ${$('bh').value} m high (size entered)` : (placeName || 'address not given')) + ', ' + storeysText(); }
 
 function render(d) {
   // no price shown when the access can't be trusted off the model: they send the building in instead
@@ -367,6 +428,7 @@ function when() {
   try { return new Date().toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' Brisbane time'; }
   catch (e) { return new Date().toString(); }
 }
+function storeysText() { const n = +$('storeys').value; return n ? `${n}${n >= 6 ? '+' : ''} storey${n > 1 ? 's' : ''} (their answer)` : 'storeys not given'; }
 function scopeText(p) {
   const s = [p.walls && 'walls', p.eaves && 'eaves', p.gutters && 'gutters and fascia', p.handrail > 0 && `${p.handrail} lm of handrail`].filter(Boolean);
   return s.join(', ') + `; ${p.coats === 2 ? 'colour change, two coats' : 'same colour, one coat'}; ${p.deep ? 'deep' : 'light or mid'} colours; ${({ solid: 'ordinary windows', some: 'more glass than usual', lots: 'mostly glass' })[p.glazing]}`;
