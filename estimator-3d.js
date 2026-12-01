@@ -311,23 +311,30 @@ export function createViewer(container, opt = {}) {
       allG.push(...gs);
       if (gs.length && ts.length >= Math.max(1, nS / 3)) { f.ground = median(gs); f.top = median(ts); f.h = f.top - f.ground; f.measured = true; }
     }
-    // Can a boom lift stand in front of this face? It needs level ground and room. Read the ground 1.5 to 6 m
-    // out (fall across and along the face) and how much of the strip 1 to 4 m out has something over 2.5 m
-    // tall in it (a neighbour's wall, a tree, a carport). Tom, 2 Dec 2026: a boom only fits where it is level.
-    const maxSlope = opt.boomMaxSlope ?? Math.tan(5 * Math.PI / 180); // 5 degrees, 8.7% fall: the most a boom takes (Tom, 2 Dec 2026)
+    // Can a boom lift stand in front of this face? Tom, 2 Dec 2026: it needs a 2 m clear strip in front of the
+    // wall, and that ground can fall 5 degrees at most. Along the face, every metre is checked: the strip from
+    // the wall out to 2 m (past the eave line) must have nothing over 1.2 m tall in it (a fence, a garden
+    // wall, a tree, a carport). The fall is read across that strip and along the face. A boom can work round
+    // a short obstruction, so the face passes when at least 70% of its length is clear.
+    const maxSlope = opt.boomMaxSlope ?? Math.tan(5 * Math.PI / 180); // 5 degrees, 8.7% fall: the most a boom takes
+    const clearW = opt.boomClear ?? 2.0;
     for (const f of faces) {
       const t = [f.b[0] - f.a[0], f.b[1] - f.a[1]], at = (fr, d) => cellOf(f.a[0] + t[0] * fr + f.n[0] * d, f.a[1] + t[1] * fr + f.n[1] * d);
-      let across = 0, nA = 0, blocked = 0, nB = 0;
-      for (const fr of [0.2, 0.5, 0.8]) {
-        const i1 = at(fr, 1.5), i2 = at(fr, 6);
-        if (i1 >= 0 && i2 >= 0 && Number.isFinite(G[i1]) && Number.isFinite(G[i2])) { across = Math.max(across, Math.abs(G[i2] - G[i1]) / 4.5); nA++; }
-        for (let d = 1; d <= 4; d += 0.5) { const i = at(fr, d); if (i >= 0 && Number.isFinite(H[i])) { nB++; if (H[i] - G[i] > 2.5) blocked++; } }
+      const nS = Math.max(3, Math.round(f.len));
+      let across = 0, nA = 0, clearN = 0;
+      for (let k = 0; k < nS; k++) {
+        const fr = (k + 0.5) / nS;
+        const i1 = at(fr, 0.5), i2 = at(fr, 0.5 + clearW);
+        if (i1 >= 0 && i2 >= 0 && Number.isFinite(G[i1]) && Number.isFinite(G[i2])) { across = Math.max(across, Math.abs(G[i2] - G[i1]) / clearW); nA++; }
+        let clear = true;
+        for (let d = 0.5; d <= 0.5 + clearW; d += res) { const ci = at(fr, d); if (ci >= 0 && Number.isFinite(H[ci]) && H[ci] - G[ci] > 1.2) { clear = false; break; } }
+        if (clear) clearN++;
       }
-      const e1 = at(0.1, 3), e2 = at(0.9, 3);
+      const e1 = at(0.1, 1.5), e2 = at(0.9, 1.5);
       const along = e1 >= 0 && e2 >= 0 && Number.isFinite(G[e1]) && Number.isFinite(G[e2]) ? Math.abs(G[e2] - G[e1]) / Math.max(1, f.len * 0.8) : 0;
       f.slope = Math.round(Math.max(across, along) * 1000) / 1000;
-      f.blocked = nB ? Math.round((blocked / nB) * 100) / 100 : 0;
-      f.boomOK = nA > 0 && f.slope <= maxSlope && f.blocked < 0.3;
+      f.blocked = Math.round((1 - clearN / nS) * 100) / 100;
+      f.boomOK = nA > 0 && f.slope <= maxSlope && f.blocked <= 0.3;
     }
     const meas = faces.filter((f) => f.measured);
     if (meas.length < 2) return false;
