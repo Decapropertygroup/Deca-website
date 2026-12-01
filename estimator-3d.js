@@ -267,7 +267,7 @@ export function createViewer(container, opt = {}) {
       if (inside([x, y], ring)) fp.push([x, y]);
     let shift = [0, 0];
     if (slide) {
-      let bestScore = -Infinity; const step = Math.max(res, 0.25), reach = 5;
+      let bestScore = -Infinity; const step = Math.max(res, 0.5), reach = 10;
       for (let dy = -reach; dy <= reach; dy += step) for (let dx = -reach; dx <= reach; dx += step) {
         let sc = 0;
         for (const [x, y] of fp) { const i = cellOf(x + dx, y + dy); if (i >= 0) sc += roof[i] ? 1 : -1; }
@@ -281,7 +281,7 @@ export function createViewer(container, opt = {}) {
     if (roofAbs.length < 20) return false;
     const cover = roofAbs.length / fp.length;
     found.fit = { cover: Math.round(cover * 100) / 100, shift, fpCells: fp.length, S, res };
-    if (slide && (cover < 0.75 || Math.abs(shift[0]) >= 4.9 || Math.abs(shift[1]) >= 4.9)) return 'misfit';
+    if (slide && (cover < 0.75 || Math.abs(shift[0]) >= 9.9 || Math.abs(shift[1]) >= 9.9)) return 'misfit';
 
     // Walking in from each face, every steep rise is wall: the gutter of a house, or a podium edge and
     // then the tower set back behind it. Gentle rises (roof slopes under about 50 degrees) are not, and a
@@ -364,7 +364,7 @@ export function createViewer(container, opt = {}) {
   }
 
   // ── outside Queensland, or where the footprint does not fit: find the building on the model itself
-  function detect(S, cx = 0, cy = 0) {
+  function detect(S, cx = 0, cy = 0, maxR = 0) {
     const res = S > 80 ? 0.5 : 0.25, N = Math.round(S / res);
     const { H, green } = heightMap(S, N, cx, cy);
     const tol = res > 0.3 ? 0.45 : 0.3;
@@ -387,12 +387,14 @@ export function createViewer(container, opt = {}) {
     }
     if (seed < 0) return { error: 'no raised building near the pin' };
     const inR = new Uint8Array(N * N), q = [seed]; inR[seed] = 1; let touches = false;
+    const sx = seed % N, sy = (seed / N) | 0;
     while (q.length) {
       const i = q.pop(), x = i % N, y = (i / N) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= N || ny >= N) { touches = true; continue; }
         const j = idx(nx, ny);
+        if (maxR && Math.hypot(nx - sx, ny - sy) * res > maxR) continue;
         if (inR[j] || !(nd(j) > 2.0) || !roofLike(nx, ny)) continue;
         inR[j] = 1; q.push(j);
       }
@@ -472,7 +474,7 @@ export function createViewer(container, opt = {}) {
     const pts = loopBest.map(([x, y]) => { const u = ux0 + x * g, v = uy0 + y * g; return [u * c - v * s_, u * s_ + v * c]; });
     return { outline: mergeShort(simplifyRing(pts, 0.75), 2.0) };
   }
-  const detectAny = (cx = 0, cy = 0) => { let d = detect(60, cx, cy); if (d.tooSmall) d = detect(140, cx, cy); if (d.tooSmall) d = { error: 'the building is bigger than the area searched' }; return d; };
+  const detectAny = (cx = 0, cy = 0, maxR = 0) => { let d = detect(60, cx, cy, maxR); if (d.tooSmall) d = detect(140, cx, cy, maxR); if (d.tooSmall) d = { error: 'the building is bigger than the area searched' }; return d; };
   function runAutoDetect() {
     autoTries++;
     const r = detectAny();
@@ -633,7 +635,9 @@ export function createViewer(container, opt = {}) {
     const lat = lat0 + y / M_PER_DEG_LAT, lon = lon0 + x / (Math.cos(lat0 * Math.PI / 180) * 111320);
     const name = placeName0.split(',').slice(0, 2).join(',');
     status('Measuring the building you picked...');
-    const near = nearby.find((c) => inside([x, y], c.ring));
+    const cen = (r) => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
+    const near = nearby.find((c) => inside([x, y], c.ring)) ||
+      nearby.map((c) => ({ c, d: Math.min(...c.ring.map(([u, v]) => Math.hypot(u - x, v - y))) })).filter((o) => o.d < 6).sort((a, b) => a.d - b.d).map((o) => o.c)[0];
     if (near) {
       found = { outline: simplifyRing(near.ring, 0.25), name, source: 'qld', fpArea: near.area, picked: [x, y] };
       nearby = []; clearNearby(); lookDown(found.outline); measureAt = performance.now() + 2500;
@@ -647,7 +651,7 @@ export function createViewer(container, opt = {}) {
       return;
     }
     lookDown(null, x, y); await new Promise((r) => setTimeout(r, 4000));
-    const d = detectAny(x, y);
+    const d = detectAny(x, y, 35);
     if (d.outline) { found = { outline: d.outline, name, source: 'model', picked: [x, y] }; lookDown(found.outline); measureAt = performance.now() + 2500; }
     else { picking = true; status(`Couldn't separate that building on the model (${d.error}). Try clicking the middle of its roof, or trace it.`); }
   }
