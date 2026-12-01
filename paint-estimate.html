@@ -322,7 +322,7 @@ function checkStoreys() {
   if (typ && (typ < lo || typ > hi)) {
     const read = Math.max(1, Math.round((typ - 2.7) / 3.1) + 1);
     note.classList.add('warn');
-    note.textContent = `The 3D model reads the walls at about ${n1(typ)} m, which looks more like ${read} storey${read > 1 ? 's' : ''}. If ${n} is right, it may have picked the wrong building: use "Click yours on the model", or set every wall to about ${n1(storeyHeight(n))} m in the list below.`;
+    note.textContent = `The 3D model reads the walls at about ${n1(typ)} m, which looks more like ${read} storey${read > 1 ? 's' : ''}. If ${n} is right, it may have picked the wrong building: use "Click yours on the model", or correct the wall heights in the list below (about ${n1(storeyHeight(n))} m for ${n} storeys).`;
   } else note.textContent = `That matches the model, which reads the walls at about ${n1(typ)} m.`;
 }
 $('storeys').addEventListener('change', checkStoreys);
