@@ -311,6 +311,24 @@ export function createViewer(container, opt = {}) {
       allG.push(...gs);
       if (gs.length && ts.length >= Math.max(1, nS / 3)) { f.ground = median(gs); f.top = median(ts); f.h = f.top - f.ground; f.measured = true; }
     }
+    // Can a boom lift stand in front of this face? It needs level ground and room. Read the ground 1.5 to 6 m
+    // out (fall across and along the face) and how much of the strip 1 to 4 m out has something over 2.5 m
+    // tall in it (a neighbour's wall, a tree, a carport). Tom, 2 Dec 2026: a boom only fits where it is level.
+    const maxSlope = opt.boomMaxSlope ?? 0.06;
+    for (const f of faces) {
+      const t = [f.b[0] - f.a[0], f.b[1] - f.a[1]], at = (fr, d) => cellOf(f.a[0] + t[0] * fr + f.n[0] * d, f.a[1] + t[1] * fr + f.n[1] * d);
+      let across = 0, nA = 0, blocked = 0, nB = 0;
+      for (const fr of [0.2, 0.5, 0.8]) {
+        const i1 = at(fr, 1.5), i2 = at(fr, 6);
+        if (i1 >= 0 && i2 >= 0 && Number.isFinite(G[i1]) && Number.isFinite(G[i2])) { across = Math.max(across, Math.abs(G[i2] - G[i1]) / 4.5); nA++; }
+        for (let d = 1; d <= 4; d += 0.5) { const i = at(fr, d); if (i >= 0 && Number.isFinite(H[i])) { nB++; if (H[i] - G[i] > 2.5) blocked++; } }
+      }
+      const e1 = at(0.1, 3), e2 = at(0.9, 3);
+      const along = e1 >= 0 && e2 >= 0 && Number.isFinite(G[e1]) && Number.isFinite(G[e2]) ? Math.abs(G[e2] - G[e1]) / Math.max(1, f.len * 0.8) : 0;
+      f.slope = Math.round(Math.max(across, along) * 1000) / 1000;
+      f.blocked = nB ? Math.round((blocked / nB) * 100) / 100 : 0;
+      f.boomOK = nA > 0 && f.slope <= maxSlope && f.blocked < 0.3;
+    }
     const meas = faces.filter((f) => f.measured);
     if (meas.length < 2) return false;
     const base = pct(allG, 0.2);

@@ -6,8 +6,17 @@
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-// faces: [{ len, h, on }] len = roof-line (gutter) length of the face in m, h = gutter height above
-// the ground in front of that face. opts: { eave, roofArea, pitch, handrail, glazing }
+// faces: [{ len, h, on, boomOK, access }] len = roof-line (gutter) length of the face in m, h = gutter height
+// above the ground in front of it, boomOK = the 3D model found level, clear ground in front (false = no),
+// access = a manual choice ('ladder' | 'boom' | 'scaffold' | 'rope') that overrides the rule.
+// opts: { eave, roofArea, pitch, handrail, glazing }
+function accessFor(f, R) {
+  if (['ladder', 'boom', 'scaffold', 'rope'].includes(f.access)) return f.access;
+  const h = Number(f.h) || 0;
+  if (h <= R.ladderMax) return 'ladder';
+  if (h > R.boomMax) return 'rope';
+  return f.boomOK === false ? 'scaffold' : 'boom';
+}
 function takeoff(faces, opts, R) {
   const e = clamp(Number(opts.eave) || 0, 0, 1.5);
   const glass = R.glazing[opts.glazing] ?? 0;
@@ -18,22 +27,25 @@ function takeoff(faces, opts, R) {
   const k = all > 0 ? Math.max(0, all - 8 * e) / all : 1;
   const q = {
     perimeter: all, wallPerimeter: 0, wallLow: 0, wallMid: 0, wallHigh: 0, rope: 0, ropeFaces: 0,
-    gutterLow: 0, gutterHigh: 0, eaveLow: 0, eaveHigh: 0, maxH: 0, boomFaceLen: 0, faces: 0, glazing: glass,
+    gutterLow: 0, gutterHigh: 0, eaveLow: 0, eaveHigh: 0, maxH: 0, boomFaceLen: 0, scaffFaceLen: 0, scaffArea: 0, faces: 0, glazing: glass,
   };
   for (const f of live) {
     const h = clamp(Number(f.h) || 0, 0, 120), wl = f.len * k;
     q.faces++;
     q.wallPerimeter += wl;
     q.maxH = Math.max(q.maxH, h);
-    if (h > R.boomMax) { // the whole face by rope; its edge (parapet or gutter) is in the rope rate
+    const acc = accessFor(f, R);
+    f.accessUsed = acc;
+    if (acc === 'rope') { // the whole face by rope; its edge (parapet or gutter) is in the rope rate
       q.rope += wl * h * (1 - glass); q.ropeFaces++;
       continue;
-    } else {
-      q.wallLow += wl * Math.min(h, 3) * (1 - glass);
-      q.wallMid += wl * clamp(h - 3, 0, 3) * (1 - glass);
-      q.wallHigh += wl * Math.max(h - 6, 0) * (1 - glass);
-      if (h > R.ladderMax) q.boomFaceLen += f.len;
     }
+    q.wallLow += wl * Math.min(h, 3) * (1 - glass);
+    q.wallMid += wl * clamp(h - 3, 0, 3) * (1 - glass);
+    q.wallHigh += wl * Math.max(h - 6, 0) * (1 - glass);
+    if (acc === 'boom') q.boomFaceLen += f.len;
+    // scaffold runs the face plus a bay round each end and a lift above the gutter for the edge protection
+    if (acc === 'scaffold') { q.scaffFaceLen += f.len; q.scaffArea += (f.len + 1.5) * (h + 1); }
     const low = h <= R.lowEdge;
     if (low) { q.gutterLow += f.len; q.eaveLow += f.len * e; } else { q.gutterHigh += f.len; q.eaveHigh += f.len * e; }
   }
@@ -88,6 +100,12 @@ function price(q, s, R) {
     const weeks = Math.max(1, Math.ceil((trade * share) / (R.crew * R.dayHrs * 5)));
     add('access', 'Boom lift for the high faces', 0, 0, 0, weeks * R.ewpWeek * (1 + R.ewpWaiver) + 2 * R.ewpDelivery, { weeks });
   }
+  // a high face where a boom can't stand (sloping or crowded ground) gets scaffold, standing for its share of the work
+  if (q.scaffArea > 0 && trade > 0) {
+    const share = q.scaffFaceLen / Math.max(1, q.gutter);
+    const weeks = Math.max(1, Math.ceil((trade * share) / (R.crew * R.dayHrs * 5)));
+    add('scaffold', 'Scaffold to the high faces', 0, 0, 0, q.scaffArea * (R.scaffM2 + Math.max(0, weeks - 4) * R.scaffWeekM2), { weeks, qty: q.scaffArea, unit: 'm²' });
+  }
 
   const margin = s.margin, fee = s.fee;
   lines.forEach((l) => (l.sell = l.cost * (1 + margin)));
@@ -101,4 +119,4 @@ function price(q, s, R) {
   };
 }
 
-module.exports = { takeoff, price };
+module.exports = { takeoff, price, accessFor };

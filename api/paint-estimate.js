@@ -42,6 +42,8 @@ function estimate(input) {
     len: num(f && f.len, 0, 400, 0),
     h: num(f && f.h, 0, 120, 0),
     on: !(f && f.on === false),
+    boomOK: !(f && f.boomOK === false),
+    access: f && ['ladder', 'boom', 'scaffold', 'rope'].includes(f.access) ? f.access : null,
   })).filter((f) => f.len >= 0.3 && f.h >= 1);
   if (!faces.some((f) => f.on))
     return { ok: false, error: 'Find the building first, or enter its size, so there are walls to price.' };
@@ -67,7 +69,8 @@ function estimate(input) {
     gutters: `${n1(q.gutter)} lineal metres`,
     handrail: `${n0(q.handrail)} lineal metres, brush applied`,
     prelim: 'Protection of paths, gardens and glazing, preparation materials, daily and final clean',
-    access: 'Boom lift for the faces above ladder height, delivered and collected',
+    access: 'Boom lift for the walls above ladder height, delivered and collected',
+    scaffold: `Scaffold to the high walls where a boom lift can't stand level, ${n0(q.scaffArea)} m² of scaffold, erected and dismantled`,
   };
   // One lump sum only. The person sees what is included, never a price per item, a fee or a margin
   // (Tom, 2 Dec 2026): the breakdown comes in the written quotation.

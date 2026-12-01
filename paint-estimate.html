@@ -4,9 +4,9 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Exterior Repaint Estimate | Deca Property Group</title>
-<meta name="description" content="Type the address and get an itemised exterior repaint estimate. The building is measured wall by wall off a 3D model. Strata, commercial and property managers, Gold Coast and Brisbane."/>
+<meta name="description" content="Type the address and get an exterior repaint estimate. The building is measured wall by wall off a 3D model. Strata, commercial and property managers, Gold Coast and Brisbane."/>
 <meta property="og:title" content="Exterior Repaint Estimate | Deca Property Group"/>
-<meta property="og:description" content="Type the address and get an itemised exterior repaint estimate, measured wall by wall off a 3D model of the building."/>
+<meta property="og:description" content="Type the address and get an exterior repaint estimate, measured wall by wall off a 3D model of the building."/>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="https://www.decapropertygroup.com/paint-estimate.html"/>
 <meta property="og:image" content="https://www.decapropertygroup.com/photos/ruthven/roof-heritage.jpg"/>
@@ -70,7 +70,7 @@
 <section class="page-head">
   <div class="wrap-narrow">
     <h1 class="h1">Exterior repaint estimate from the address</h1>
-    <p class="lead">Type the address. The building comes up in 3D and we measure every wall off it, one face at a time, with its real height above the ground in front of it. Choose what you want painted and the itemised estimate appears on this page. For strata, commercial and investment buildings. Also see the <a href="scaffold-estimate.html">scaffold estimate</a>.</p>
+    <p class="lead">Type the address. The building comes up in 3D and we measure every wall off it, one face at a time, with its real height above the ground in front of it. Choose what you want painted and the estimate appears on this page. For strata, commercial and investment buildings. Also see the <a href="scaffold-estimate.html">scaffold estimate</a>.</p>
   </div>
 </section>
 
@@ -105,7 +105,7 @@
 
       <details id="wallsBox" hidden>
         <summary>Check the walls we measured</summary>
-        <p class="caption" style="margin-top:.6rem">Each number matches a wall on the model. Correct a height if you know better, and untick any wall that is not being painted, such as a wall shared with the building next door.</p>
+        <p class="caption" style="margin-top:.6rem">Each number matches a wall on the model. Correct a height if you know better, and untick any wall that is not being painted, such as a wall shared with the building next door. Walls over 6 m go on a boom lift where the ground in front is level and clear, otherwise scaffold; change it if you know the site.</p>
         <table class="walls" id="walls"></table>
       </details>
     </div>
@@ -210,7 +210,7 @@
     <div class="card" style="margin-top:2rem">
       <h3 class="form-h">How the building is measured</h3>
       <p class="caption">The outline comes from the Queensland Government's building footprints, lined up on Google's 3D model of the street. Where that outline does not fit one building, or outside Queensland, the outline is taken off the 3D model itself, and you can always trace it yourself. Every wall is then measured on its own: its length along the roof line, and the height from the gutter or parapet down to the ground in front of it, so a building on a slope gets a taller wall on the low side.</p>
-      <p class="caption" style="margin-top:.8rem">Walls up to about two storeys are painted off ladders, taller ones off a boom lift, and anything over 15 m by rope access. We do not use swing stages.</p>
+      <p class="caption" style="margin-top:.8rem">Walls up to 6 m are painted off ladders. Taller walls go on a boom lift where the ground in front of them is level and clear, and on scaffold where it is not. Anything over 15 m is done by rope access. We do not use swing stages.</p>
     </div>
 
     <div class="card" style="margin-top:2rem">
@@ -275,9 +275,15 @@ function buildWalls() {
   const faces = viewer.faces;
   $('wallsBox').hidden = !faces || !faces.length;
   if (!faces) return;
-  $('walls').innerHTML = '<tr><th>Wall</th><th>Length</th><th>Height (m)</th><th>Paint</th></tr>' + faces.map((f, i) =>
+  // access shown in plain words; the person can correct it (a boom can't get down a side passage, say)
+  const autoAcc = (f) => f.h <= 6 ? 'Ladders' : f.h > 15 ? 'Rope access' : f.boomOK === false ? 'Scaffold' : 'Boom lift';
+  const accSel = (f, i) => `<select data-acc="${i}"><option value="">${autoAcc(f)}</option>` +
+    [['ladder', 'Ladders'], ['boom', 'Boom lift'], ['scaffold', 'Scaffold'], ['rope', 'Rope access']].filter(([v, t]) => t !== autoAcc(f))
+      .map(([v, t]) => `<option value="${v}" ${f.access === v ? 'selected' : ''}>${t}</option>`).join('') + '</select>';
+  $('walls').innerHTML = '<tr><th>Wall</th><th>Length</th><th>Height (m)</th><th>Access</th><th>Paint</th></tr>' + faces.map((f, i) =>
     `<tr data-i="${i}"><td>${i + 1}</td><td>${n1(f.len)} m</td><td><input type="number" min="0" step="0.1" value="${f.h.toFixed(1)}" data-h="${i}"/></td>` +
-    `<td><input type="checkbox" data-on="${i}" ${f.on !== false ? 'checked' : ''}/></td></tr>`).join('');
+    `<td>${accSel(f, i)}</td><td><input type="checkbox" data-on="${i}" ${f.on !== false ? 'checked' : ''}/></td></tr>`).join('');
+  $('walls').querySelectorAll('[data-acc]').forEach((el) => el.addEventListener('change', () => { faces[+el.dataset.acc].access = el.value || null; }));
   $('walls').querySelectorAll('[data-h]').forEach((el) => el.addEventListener('input', () => { faces[+el.dataset.h].h = Math.max(0, +el.value || 0); viewer.draw(); }));
   $('walls').querySelectorAll('[data-on]').forEach((el) => el.addEventListener('change', () => { faces[+el.dataset.on].on = el.checked; viewer.draw(); }));
 }
@@ -317,7 +323,7 @@ $('estForm').addEventListener('submit', (ev) => {
   if (!faces || !faces.some((f) => f.on !== false)) return fail('Pick the address first so we can measure the building, or enter its size.');
   if (!$('name').value.trim() || !$('email').value.trim()) return fail('Please add your name and email so we can send the quotation if you ask for one.');
   const payload = {
-    faces: faces.map((f) => ({ len: Math.round(f.len * 10) / 10, h: f.h, on: f.on !== false })),
+    faces: faces.map((f) => ({ len: Math.round(f.len * 10) / 10, h: f.h, on: f.on !== false, boomOK: f.boomOK !== false, access: f.access || null })),
     walls: $('sWalls').checked, eaves: $('sEaves').checked && +$('eave').value > 0, gutters: $('sGutters').checked,
     eave: +$('eave').value, glazing: $('glazing').value, coats: +$('coats').value, deep: $('base').value === 'deep',
     handrail: +$('handrail').value || 0,
