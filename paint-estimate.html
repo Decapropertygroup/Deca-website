@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Exterior Repaint Estimate | Deca Property Group</title>
+<meta name="description" content="Type the address and get an itemised exterior repaint estimate. The building is measured wall by wall off a 3D model. Strata, commercial and property managers, Gold Coast and Brisbane."/>
+<meta property="og:title" content="Exterior Repaint Estimate | Deca Property Group"/>
+<meta property="og:description" content="Type the address and get an itemised exterior repaint estimate, measured wall by wall off a 3D model of the building."/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://www.decapropertygroup.com/paint-estimate.html"/>
+<meta property="og:image" content="https://www.decapropertygroup.com/photos/ruthven/roof-heritage.jpg"/>
+<link rel="canonical" href="https://www.decapropertygroup.com/paint-estimate.html"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d1b19'/%3E%3Crect y='26' width='32' height='6' fill='%23e8501a'/%3E%3Ctext x='16' y='20' font-family='Arial,Helvetica,sans-serif' font-size='13' font-weight='700' fill='%23f6f4f1' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E"/>
+<script>document.documentElement.className+=" js"</script>
+<link rel="stylesheet" href="styles.css?v=20261116b"/>
+<style>
+  .viewer{position:relative;height:460px;border-radius:12px;overflow:hidden;background:#eef1f4;margin:1rem 0 .6rem;border:1px solid var(--line)}
+  .viewer .attrib{position:absolute;right:10px;bottom:8px;font-size:11px;color:#fff;text-shadow:0 0 3px #000}
+  .viewer .legend{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.9);padding:5px 9px;border-radius:8px}
+  .viewer .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 8px;vertical-align:-1px}
+  .viewer .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:2rem;color:var(--muted);pointer-events:none}
+  .viewer .hint[hidden]{display:none}
+  .checks label{white-space:nowrap}
+  .find-status{min-height:2.6em}
+  .btn-sm{padding:.55rem 1rem;font-size:.9rem}
+  .walls{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.6rem}
+  .walls td,.walls th{padding:.35rem .2rem;border-bottom:1px solid var(--line);text-align:left}
+  .walls th{color:var(--muted);font-weight:600}
+  .walls td:not(:first-child),.walls th:not(:first-child){text-align:right}
+  .walls input[type=number]{width:5.5rem;padding:.3rem .4rem;text-align:right}
+  .checks{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-top:.3rem}
+  .checks label{display:flex;gap:.45rem;align-items:center;font-weight:400}
+  details summary{cursor:pointer;font-weight:600;margin-top:.8rem}
+  @media(max-width:680px){.viewer{height:340px}}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/",
+  "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.js",
+  "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.5.4/build/index.plugins.js"
+} }
+</script>
+<script src="maps-key.js"></script>
+</head>
+<body>
+
+<nav class="site-nav">
+  <a href="index.html" class="logo-anchor">
+    <span class="logo-mark">Deca</span>
+    <span class="logo-sub">Property Group</span>
+  </a>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="index.html">About</a></li>
+    <li><a href="construction.html">Construction</a></li>
+    <li><a href="scaffold-estimate.html" data-match="estimate">Estimates</a></li>
+    <li><a href="remedial.html">Remedial</a></li>
+    <li><a href="fitouts.html">Fit-Outs</a></li>
+    <li><a href="ndis.html">NDIS</a></li>
+    <li><a href="projects.html" data-match="project">Projects</a></li>
+    <li><a href="contact.html">Contact</a></li>
+  </ul>
+  <a href="contact.html" class="nav-cta">Get a Quote</a>
+  <button class="hamburger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+</nav>
+
+<div class="page-wrap">
+
+<section class="page-head">
+  <div class="wrap-narrow">
+    <h1 class="h1">Exterior repaint estimate from the address</h1>
+    <p class="lead">Type the address. The building comes up in 3D and we measure every wall off it, one face at a time, with its real height above the ground in front of it. Choose what you want painted and the itemised estimate appears on this page. For strata, commercial and investment buildings. Also see the <a href="scaffold-estimate.html">scaffold estimate</a>.</p>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="wrap-narrow">
+    <div class="card">
+      <h3 class="form-h">The building</h3>
+      <div class="field">
+        <label>Address</label>
+        <div id="acBox"></div>
+        <input type="text" id="addr" placeholder="Street, suburb" hidden/>
+      </div>
+      <div class="viewer" id="view">
+        <div class="hint" id="hint">The building appears here once you pick the address.</div>
+        <div class="attrib" id="attrib"></div>
+        <div class="legend">wall <i style="background:#f4b48c"></i>to 3 m <i style="background:#e8501a"></i>3 to 6 m <i style="background:#8f2a08"></i>over 6 m <i style="background:#4b5d6b"></i>by rope</div>
+      </div>
+      <p class="caption find-status" id="findStatus">Start typing the address and pick it from the list. Finding and measuring the building takes about half a minute.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline btn-sm" id="pick">Wrong building? Click yours on the model</button>
+        <button type="button" class="btn btn-outline btn-sm" id="trace">Trace it</button>
+        <button type="button" class="btn btn-outline btn-sm" id="manualBtn">Enter the size instead</button>
+      </div>
+
+      <div id="manual" hidden style="margin-top:1.2rem">
+        <div class="field-row">
+          <div class="field"><label for="bl">Building length (m)</label><input type="number" id="bl" min="2" step="0.5" value="30"/></div>
+          <div class="field"><label for="bw">Building width (m)</label><input type="number" id="bw" min="2" step="0.5" value="15"/></div>
+        </div>
+        <div class="field"><label for="bh">Height to the gutter or parapet (m)</label><input type="number" id="bh" min="2" step="0.5" value="9"/></div>
+      </div>
+
+      <details id="wallsBox" hidden>
+        <summary>Check the walls we measured</summary>
+        <p class="caption" style="margin-top:.6rem">Each number matches a wall on the model. Correct a height if you know better, and untick any wall that is not being painted, such as a wall shared with the building next door.</p>
+        <table class="walls" id="walls"></table>
+      </details>
+    </div>
+
+    <div class="card" style="margin-top:1.5rem">
+      <form id="estForm" novalidate>
+        <h3 class="form-h">What to paint</h3>
+        <div class="field">
+          <div class="checks">
+            <label><input type="checkbox" id="sWalls" checked/> External walls</label>
+            <label><input type="checkbox" id="sEaves" checked/> Eaves</label>
+            <label><input type="checkbox" id="sGutters" checked/> Gutters and fascia</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="eave">Roof edge</label>
+            <select id="eave">
+              <option value="0.45" selected>Eaves about 450 mm</option>
+              <option value="0.6">Eaves about 600 mm</option>
+              <option value="0.9">Eaves about 900 mm</option>
+              <option value="0">Parapet, no eaves</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="glazing">How much of the facade is glass</label>
+            <select id="glazing">
+              <option value="solid" selected>Ordinary windows</option>
+              <option value="some">More glass than usual</option>
+              <option value="lots">Mostly glass</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="coats">Colour</label>
+            <select id="coats">
+              <option value="1" selected>Same or similar colour, one coat</option>
+              <option value="2">Colour change, two coats</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="base">Shade</label>
+            <select id="base"><option value="light" selected>Light or mid colours</option><option value="deep">Deep colours</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="handrail">Balcony handrails and balustrades to paint (lineal metres, if any)</label>
+          <input type="number" id="handrail" min="0" step="1" placeholder="0"/>
+        </div>
+
+        <h3 class="form-h">Your details</h3>
+        <p class="caption" style="margin:-.5rem 0 1.2rem">So we can reach you <strong>if you ask us to</strong>. Giving them does not put you on a list and does not start a phone call: after the estimate there is a button, and we only get in touch if you press it.</p>
+        <div class="field-row">
+          <div class="field"><label for="name">Your name</label><input type="text" id="name" placeholder="Your name" required/></div>
+          <div class="field"><label for="company">Company or body corporate</label><input type="text" id="company" placeholder="Company name"/></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="email">Email</label><input type="email" id="email" placeholder="you@company.com.au" required/></div>
+          <div class="field"><label for="phone">Phone</label><input type="tel" id="phone" placeholder="04XX XXX XXX"/></div>
+        </div>
+
+        <div class="form-foot">
+          <span class="caption">Your estimate appears on this page straight away. No obligation, and your details go nowhere else.</span>
+          <button type="submit" class="btn btn-accent" id="estBtn">Get my estimate</button>
+        </div>
+        <div class="est-err" id="estErr"></div>
+      </form>
+    </div>
+
+    <div class="est-out" id="estOut">
+      <div class="est-head">
+        <h3 class="form-h">Indicative estimate</h3>
+        <div class="est-total" id="estTotal"></div>
+        <p class="caption" id="estSub"></p>
+      </div>
+      <div class="est-body">
+        <dl id="estLines"></dl>
+        <div class="est-sum"><span>Subtotal</span><span id="estSubtotal"></span></div>
+        <div class="est-sum"><span class="muted">GST 10%</span><span class="muted" id="estGst"></span></div>
+        <div class="est-sum est-final"><span>Total inc GST</span><span id="estInc"></span></div>
+        <div id="estNotes"></div>
+        <div id="estNext" style="margin-top:1.5rem">
+          <p class="caption"><strong>Nothing happens next unless you want it to.</strong> Nobody will call you. If you want it turned into a fixed written price, send it over and we will come back on it.</p>
+          <div class="btn-row" style="margin-top:1.1rem">
+            <button type="button" class="btn btn-accent" id="wantQuote">Send us this estimate</button>
+            <a href="tel:+61755710997" class="btn btn-outline">Or call 07 5571 0997</a>
+          </div>
+        </div>
+        <div class="form-ok" id="estAsked" style="margin-top:1.5rem">
+          <p style="margin-bottom:.9rem"><strong>Your email should have opened with this estimate already written into it.</strong> Send it and we will come back with a fixed written price. If nothing opened, use whichever of these suits.</p>
+          <div class="btn-row">
+            <a class="btn btn-accent" id="mailtoLink" href="mailto:admin@decapropertygroup.com">Email admin@decapropertygroup.com</a>
+            <a class="btn btn-outline" href="tel:+61755710997">Call 07 5571 0997</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:2rem">
+      <h3 class="form-h">How the building is measured</h3>
+      <p class="caption">The outline comes from the Queensland Government's building footprints, lined up on Google's 3D model of the street. Where that outline does not fit one building, or outside Queensland, the outline is taken off the 3D model itself, and you can always trace it yourself. Every wall is then measured on its own: its length along the roof line, and the height from the gutter or parapet down to the ground in front of it, so a building on a slope gets a taller wall on the low side.</p>
+      <p class="caption" style="margin-top:.8rem">Walls up to about two storeys are painted off ladders, taller ones off a boom lift, and anything over 15 m by rope access. We do not use swing stages.</p>
+    </div>
+
+    <div class="card" style="margin-top:2rem">
+      <h3 class="form-h">What this is and is not</h3>
+      <p class="caption"><strong>This is an estimate, not a quotation.</strong> It is worked out from a 3D model and the choices above, so it is only as good as the model and those choices. Check the walls we measured before relying on it. A fixed price follows once we have seen the building.</p>
+      <p class="caption" style="margin-top:.8rem">It assumes the existing paint is sound, the walls are previously painted, and normal working hours. Repairs to render, timber or concrete, lead paint, heritage requirements, roofs, internal areas, line marking and anything not listed above are not included. Where the paint is failing, or the walls are bare, preparation and primer move the price.</p>
+      <p class="caption" style="margin-top:.8rem">An estimate produced here is <strong>not an offer and is not capable of acceptance</strong>. A fixed price is given only in a written quotation.</p>
+    </div>
+
+  </div>
+</section>
+
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="ft-grid">
+      <div>
+        <div class="ft-mark">Deca</div>
+        <div class="ft-sub">Property Group</div>
+        <p class="ft-cred">Fully Insured &middot; PL $20M &middot; QLD &middot; VIC &middot; WA</p>
+      </div>
+      <div class="ft-col">
+        <div class="ft-h">Divisions</div>
+        <a href="construction.html">Construction &amp; Scaffolding</a>
+        <a href="remedial.html">Remedial &amp; Roofing</a>
+        <a href="fitouts.html">Commercial Fit-Outs</a>
+        <a href="ndis.html">NDIS Construction</a>
+      </div>
+      <div class="ft-col">
+        <div class="ft-h">Company</div>
+        <a href="index.html">About Us</a>
+        <a href="projects.html">Projects</a>
+        <a href="contact.html">Contact</a>
+        <a href="mailto:admin@decapropertygroup.com">admin@decapropertygroup.com</a>
+        <a href="tel:+61755710997">07 5571 0997</a>
+      </div>
+    </div>
+    <div class="ft-base">
+      <span>&copy; 2026 Deca Property Group Pty Ltd</span>
+    </div>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script type="module">
+import { createViewer } from './estimator-3d.js';
+const $ = (id) => document.getElementById(id);
+const money = (n) => '$' + Math.round(n).toLocaleString('en-AU');
+const n1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const KEY = location.protocol.startsWith('http') ? (window.DECA_MAPS_KEY || '') : '';
+let placeName = '', mode = 'address';
+
+const viewer = createViewer($('view'), {
+  key: KEY, style: 'paint', ropeAbove: 15, attribution: $('attrib'), background: '#eef1f4',
+  onStatus: (t) => { $('findStatus').textContent = t; },
+  onFaces: () => { $('hint').hidden = true; buildWalls(); },
+  onFaceClick: (i) => { $('wallsBox').open = true; const row = document.querySelector(`#walls tr[data-i="${i}"]`); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.style.background = '#fde3d6'; setTimeout(() => (row.style.background = ''), 1500); } },
+});
+
+function buildWalls() {
+  const faces = viewer.faces;
+  $('wallsBox').hidden = !faces || !faces.length;
+  if (!faces) return;
+  $('walls').innerHTML = '<tr><th>Wall</th><th>Length</th><th>Height (m)</th><th>Paint</th></tr>' + faces.map((f, i) =>
+    `<tr data-i="${i}"><td>${i + 1}</td><td>${n1(f.len)} m</td><td><input type="number" min="0" step="0.1" value="${f.h.toFixed(1)}" data-h="${i}"/></td>` +
+    `<td><input type="checkbox" data-on="${i}" ${f.on !== false ? 'checked' : ''}/></td></tr>`).join('');
+  $('walls').querySelectorAll('[data-h]').forEach((el) => el.addEventListener('input', () => { faces[+el.dataset.h].h = Math.max(0, +el.value || 0); viewer.draw(); }));
+  $('walls').querySelectorAll('[data-on]').forEach((el) => el.addEventListener('change', () => { faces[+el.dataset.on].on = el.checked; viewer.draw(); }));
+}
+function useBox() {
+  mode = 'box'; $('hint').hidden = true;
+  viewer.setBox(+$('bl').value || 0, +$('bw').value || 0, +$('bh').value || 0);
+  $('findStatus').textContent = 'A simple box of the size entered. Untick any wall that is not being painted.';
+  buildWalls();
+}
+$('manualBtn').addEventListener('click', () => { $('manual').hidden = false; useBox(); });
+['bl', 'bw', 'bh'].forEach((id) => $(id).addEventListener('input', useBox));
+$('trace').addEventListener('click', () => { mode = 'address'; viewer.trace(); $('manual').hidden = true; });
+$('pick').addEventListener('click', () => { mode = 'address'; viewer.pick(); $('manual').hidden = true; });
+
+if (KEY) {
+  viewer.autofill($('acBox'), (place) => {
+    mode = 'address'; placeName = place.name; $('manual').hidden = true; $('hint').hidden = true; $('wallsBox').hidden = true;
+    viewer.find(place).catch((e) => { $('findStatus').textContent = 'Lookup failed: ' + e.message; });
+  }).catch(() => {
+    $('acBox').hidden = true; $('addr').hidden = false;
+    $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); placeName = $('addr').value; viewer.find($('addr').value); } });
+  });
+} else {
+  $('findStatus').textContent = 'The 3D model is not available on this page address. Enter the building size instead.';
+  $('manual').hidden = false; useBox();
+}
+
+// ── the estimate
+function fail(msg) { const e = $('estErr'); e.textContent = msg; e.classList.add('show'); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+let lastPayload = null, lastResult = null;
+
+$('estForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  $('estErr').classList.remove('show');
+  if (mode === 'address' && viewer.busy) return fail('Still measuring the building. Give it a few more seconds, or enter the size instead.');
+  const faces = viewer.faces;
+  if (!faces || !faces.some((f) => f.on !== false)) return fail('Pick the address first so we can measure the building, or enter its size.');
+  if (!$('name').value.trim() || !$('email').value.trim()) return fail('Please add your name and email so we can send the quotation if you ask for one.');
+  const payload = {
+    faces: faces.map((f) => ({ len: Math.round(f.len * 10) / 10, h: f.h, on: f.on !== false })),
+    walls: $('sWalls').checked, eaves: $('sEaves').checked && +$('eave').value > 0, gutters: $('sGutters').checked,
+    eave: +$('eave').value, glazing: $('glazing').value, coats: +$('coats').value, deep: $('base').value === 'deep',
+    handrail: +$('handrail').value || 0,
+  };
+  const btn = $('estBtn'); btn.disabled = true; btn.textContent = 'Working it out…';
+  fetch('/api/paint-estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+    .then((r) => r.json())
+    .then((d) => {
+      btn.disabled = false; btn.textContent = 'Get my estimate';
+      if (!d.ok) return fail(d.error || 'Something went wrong. Please call 07 5571 0997.');
+      lastPayload = payload; lastResult = d; render(d); sendLead(payload, d, false);
+    })
+    .catch(() => { btn.disabled = false; btn.textContent = 'Get my estimate'; fail('We could not reach the estimator just then. Please try again, or call 07 5571 0997.'); });
+});
+
+function where() { return mode === 'box' ? `${$('bl').value} x ${$('bw').value} m building, ${$('bh').value} m high (size entered)` : (placeName || 'address not given'); }
+
+function render(d) {
+  $('estTotal').textContent = money(d.subtotal) + ' ex GST';
+  $('estSub').textContent = `${d.area.toLocaleString('en-AU')} m² of wall, tallest wall ${d.tallest} m. ${where()}.`;
+  const dl = $('estLines'); dl.innerHTML = '';
+  d.lines.forEach((l) => {
+    const row = document.createElement('div'); row.className = 'est-line';
+    const dt = document.createElement('dt'); dt.textContent = l.label;
+    const cap = document.createElement('span'); cap.className = 'caption'; cap.textContent = l.detail; dt.appendChild(cap);
+    const dd = document.createElement('dd'); dd.textContent = money(l.amount);
+    row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
+  });
+  $('estSubtotal').textContent = money(d.subtotal); $('estGst').textContent = money(d.gst); $('estInc').textContent = money(d.total);
+  const nb = $('estNotes'); nb.innerHTML = '';
+  d.notes.forEach((n) => { const p = document.createElement('p'); p.className = 'est-note'; p.textContent = n; nb.appendChild(p); });
+  $('estNext').hidden = false; $('estAsked').style.display = 'none';
+  const wq = $('wantQuote'); wq.disabled = false; wq.textContent = 'Send us this estimate';
+  $('estOut').classList.add('show'); $('estOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function when() {
+  try { return new Date().toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' Brisbane time'; }
+  catch (e) { return new Date().toString(); }
+}
+function scopeText(p) {
+  const s = [p.walls && 'walls', p.eaves && 'eaves', p.gutters && 'gutters and fascia', p.handrail > 0 && `${p.handrail} lm of handrail`].filter(Boolean);
+  return s.join(', ') + `; ${p.coats === 2 ? 'colour change, two coats' : 'same colour, one coat'}; ${p.deep ? 'deep' : 'light or mid'} colours; ${({ solid: 'ordinary windows', some: 'more glass than usual', lots: 'mostly glass' })[p.glazing]}`;
+}
+function wallsText(p) { return p.faces.map((f, i) => `  Wall ${i + 1}: ${f.len} m long, ${f.h} m high${f.on ? '' : ' (not painted)'}`).join('\n'); }
+
+function quoteRequestBody(p, d) {
+  const out = ['Please turn this estimate from your website into a fixed written price.', '', 'The building', '  ' + where(), '  ' + scopeText(p), '', 'Your estimator gave me'];
+  d.lines.forEach((l) => out.push(`  ${l.label}: ${money(l.amount)}`));
+  out.push(`  Total ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'My details');
+  out.push('  ' + $('name').value.trim() + ($('company').value.trim() ? ', ' + $('company').value.trim() : ''));
+  out.push('  ' + $('email').value.trim() + ($('phone').value.trim() ? ', ' + $('phone').value.trim() : ''));
+  out.push('', 'Run on your site at ' + when() + '.');
+  return out.join('\n');
+}
+
+$('wantQuote').addEventListener('click', function () {
+  if (!lastResult) return;
+  this.disabled = true; this.textContent = 'Sending…';
+  sendLead(lastPayload, lastResult, true);
+  const href = 'mailto:admin@decapropertygroup.com?subject=' + encodeURIComponent('Repaint quotation request, ' + (mode === 'box' ? 'building size entered' : placeName.split(',')[0]))
+    + '&body=' + encodeURIComponent(quoteRequestBody(lastPayload, lastResult));
+  $('mailtoLink').href = href;
+  $('estNext').hidden = true; $('estAsked').style.display = 'block'; $('estAsked').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  try { window.location.href = href; } catch (e) { /* the buttons are right there */ }
+});
+
+/* Same Formspree box as the contact form and the scaffold estimator. The subject says whether this is
+   somebody who only looked or somebody who asked for a price. */
+function sendLead(p, d, wantsQuote) {
+  const who = $('company').value.trim() || $('name').value.trim() || 'no name given';
+  const lines = [
+    wantsQuote ? 'They asked for a fixed quotation. Worth coming back to within a business day.' : 'They ran the numbers on the website and did not ask to be contacted.',
+    '', 'Contact', '  Name: ' + ($('name').value.trim() || 'not given'), '  Company: ' + ($('company').value.trim() || 'not given'),
+    '  Email: ' + $('email').value.trim(), '  Phone: ' + ($('phone').value.trim() || 'not given'),
+    '', 'The building', '  ' + where(), '  ' + scopeText(p), '', 'The estimate they were shown',
+  ];
+  d.lines.forEach((l) => lines.push(`  ${l.label}: ${money(l.amount)}`));
+  lines.push(`  Total ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'Run at ' + when());
+  const body = new FormData();
+  body.append('_subject', (wantsQuote ? 'Quotation requested' : 'Painting estimate') + ' from ' + who + ', ' + (mode === 'box' ? 'size entered' : placeName.split(',').slice(0, 2).join(',')));
+  body.append('name', $('name').value.trim()); body.append('email', $('email').value.trim()); body.append('phone', $('phone').value.trim());
+  body.append('message', lines.join('\n'));
+  if (location.hostname.endsWith('decapropertygroup.com'))
+    fetch('https://formspree.io/f/mvzdgokj', { method: 'POST', body, headers: { Accept: 'application/json' } }).catch(() => {});
+}
+window.__viewer = viewer; // test hook, harmless
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

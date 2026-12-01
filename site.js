@@ -6,7 +6,7 @@
   document.querySelectorAll('.nav-links a').forEach(function (a) {
     var href = a.getAttribute('href');
     if (href === page) a.classList.add('active');
-    if (a.dataset.match && page.indexOf(a.dataset.match) === 0) a.classList.add('active');
+    if (a.dataset.match && page.indexOf(a.dataset.match) !== -1) a.classList.add('active');
   });
 
   var burger = document.querySelector('.hamburger');
