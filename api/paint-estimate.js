@@ -11,9 +11,9 @@
    by write-model-json.py in Deca's internal painting calculator folder. With
    it unset the estimator declines politely rather than guessing.
 
-   Only sell figures go back: one amount per element, the project management
-   fee and GST. Never hours, crew, days or an hourly rate, because those let
-   anyone divide one number into another and read the production rates off.
+   Only one lump sum goes back, with GST, and a list of what it includes
+   (quantities, no prices). No price per item, no fee, no margin, no hours or
+   rates (Tom, 2 Dec 2026): the breakdown is for the written quotation.
    ========================================================================== */
 
 'use strict';
@@ -29,7 +29,6 @@ function modelReady() {
   return !!(MODEL && MODEL.labour > 0 && MODEL.wallLow > 0 && MODEL.glazing && MODEL.ropeM2 > 0 && MODEL.margin >= 0);
 }
 
-const round10 = (n) => Math.round(n / 10) * 10;
 const n0 = (v) => Math.round(v).toLocaleString('en-AU');
 const n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('en-AU');
 const num = (v, lo, hi, d) => { const x = Number(v); return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
@@ -70,21 +69,15 @@ function estimate(input) {
     prelim: 'Protection of paths, gardens and glazing, preparation materials, daily and final clean',
     access: 'Boom lift for the faces above ladder height, delivered and collected',
   };
-  let lines = p.lines.map((l) => ({ key: l.key, label: l.label, detail: detail[l.key] || '', amount: round10(l.sell) }));
-  // on a tower, a sliver of low wall (a podium notch) reads oddly as its own line: fold it into the rope work
-  const walls = lines.find((l) => l.key === 'walls'), rope = lines.find((l) => l.key === 'rope');
-  if (walls && rope && q.wall < 0.05 * q.rope) {
-    rope.amount += walls.amount;
-    rope.detail = `${n0(q.rope + q.wall)} m², mostly by rope access on faces over 15 m, anchorage tested and certified`;
-    lines = lines.filter((l) => l !== walls);
+  // One lump sum only. The person sees what is included, never a price per item, a fee or a margin
+  // (Tom, 2 Dec 2026): the breakdown comes in the written quotation.
+  const included = p.lines.filter((l) => detail[l.key]).map((l) => ({ label: l.label, detail: detail[l.key] }));
+  const wallsI = included.find((l) => l.label === 'External walls'), ropeI = included.find((l) => l.label === 'External walls by rope access');
+  if (wallsI && ropeI && q.wall < 0.05 * q.rope) {
+    ropeI.detail = `${n0(q.rope + q.wall)} m², mostly by rope access on faces over 15 m, anchorage tested and certified`;
+    included.splice(included.indexOf(wallsI), 1);
   }
-  const gut = lines.find((l) => l.key === 'gutters');
-  if (rope && gut && gut.amount < 250) { rope.amount += gut.amount; lines = lines.filter((l) => l !== gut); }
-  lines = lines.map(({ key, ...l }) => l);
-  const works = lines.reduce((s, l) => s + l.amount, 0);
-  const fee = round10(works * MODEL.fee);
-  if (fee > 0) lines.push({ label: 'Project management', detail: 'Programme, supervision, quality checks and handover', amount: fee });
-  const subtotal = works + fee;
+  const subtotal = Math.round(p.exGst / 100) * 100;
 
   const notes = [];
   if (coats === 1) notes.push('One coat over sound existing paint in a similar colour. A colour change, or paint that is chalking or peeling, needs two, so switch to two coats above.');
@@ -96,7 +89,7 @@ function estimate(input) {
     ok: true,
     area: Math.round(q.wall + q.rope),
     tallest: Math.round(q.maxH * 10) / 10,
-    lines,
+    included,
     subtotal,
     gst: Math.round(subtotal * 0.1),
     total: Math.round(subtotal * 1.1),

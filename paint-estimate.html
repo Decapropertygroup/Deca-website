@@ -183,10 +183,12 @@
         <p class="caption" id="estSub"></p>
       </div>
       <div class="est-body">
+        <h4 class="form-h" style="font-size:.95rem;margin-bottom:.4rem">What the price includes</h4>
         <dl id="estLines"></dl>
-        <div class="est-sum"><span>Subtotal</span><span id="estSubtotal"></span></div>
+        <div class="est-sum"><span>Lump sum excluding GST</span><span id="estSubtotal"></span></div>
         <div class="est-sum"><span class="muted">GST 10%</span><span class="muted" id="estGst"></span></div>
         <div class="est-sum est-final"><span>Total inc GST</span><span id="estInc"></span></div>
+        <p class="est-note">This is one price for the whole job. When you are ready to go ahead we break it down item by item in a proper written quotation.</p>
         <div id="estNotes"></div>
         <div id="estNext" style="margin-top:1.5rem">
           <p class="caption"><strong>Nothing happens next unless you want it to.</strong> Nobody will call you. If you want it turned into a fixed written price, send it over and we will come back on it.</p>
@@ -337,12 +339,11 @@ function render(d) {
   $('estTotal').textContent = money(d.subtotal) + ' ex GST';
   $('estSub').textContent = `${d.area.toLocaleString('en-AU')} m² of wall, tallest wall ${d.tallest} m. ${where()}.`;
   const dl = $('estLines'); dl.innerHTML = '';
-  d.lines.forEach((l) => {
+  d.included.forEach((l) => {
     const row = document.createElement('div'); row.className = 'est-line';
     const dt = document.createElement('dt'); dt.textContent = l.label;
     const cap = document.createElement('span'); cap.className = 'caption'; cap.textContent = l.detail; dt.appendChild(cap);
-    const dd = document.createElement('dd'); dd.textContent = money(l.amount);
-    row.appendChild(dt); row.appendChild(dd); dl.appendChild(row);
+    row.appendChild(dt); dl.appendChild(row);
   });
   $('estSubtotal').textContent = money(d.subtotal); $('estGst').textContent = money(d.gst); $('estInc').textContent = money(d.total);
   const nb = $('estNotes'); nb.innerHTML = '';
@@ -364,8 +365,8 @@ function wallsText(p) { return p.faces.map((f, i) => `  Wall ${i + 1}: ${f.len} 
 
 function quoteRequestBody(p, d) {
   const out = ['Please turn this estimate from your website into a fixed written price.', '', 'The building', '  ' + where(), '  ' + scopeText(p), '', 'Your estimator gave me'];
-  d.lines.forEach((l) => out.push(`  ${l.label}: ${money(l.amount)}`));
-  out.push(`  Total ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'My details');
+  out.push('  Includes: ' + d.included.map((l) => l.label.toLowerCase()).join(', '));
+  out.push(`  Lump sum ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'My details');
   out.push('  ' + $('name').value.trim() + ($('company').value.trim() ? ', ' + $('company').value.trim() : ''));
   out.push('  ' + $('email').value.trim() + ($('phone').value.trim() ? ', ' + $('phone').value.trim() : ''));
   out.push('', 'Run on your site at ' + when() + '.');
@@ -393,8 +394,8 @@ function sendLead(p, d, wantsQuote) {
     '  Email: ' + $('email').value.trim(), '  Phone: ' + ($('phone').value.trim() || 'not given'),
     '', 'The building', '  ' + where(), '  ' + scopeText(p), '', 'The estimate they were shown',
   ];
-  d.lines.forEach((l) => lines.push(`  ${l.label}: ${money(l.amount)}`));
-  lines.push(`  Total ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'Run at ' + when());
+  lines.push('  Includes: ' + d.included.map((l) => l.label.toLowerCase()).join(', '));
+  lines.push(`  Lump sum ex GST: ${money(d.subtotal)}`, `  Total inc GST: ${money(d.total)}`, '', 'The walls as measured', wallsText(p), '', 'Run at ' + when());
   const body = new FormData();
   body.append('_subject', (wantsQuote ? 'Quotation requested' : 'Painting estimate') + ' from ' + who + ', ' + (mode === 'box' ? 'size entered' : placeName.split(',').slice(0, 2).join(',')));
   body.append('name', $('name').value.trim()); body.append('email', $('email').value.trim()); body.append('phone', $('phone').value.trim());
