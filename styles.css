@@ -285,7 +285,8 @@ footer.site-footer{background:var(--ink);color:var(--on-ink);padding:3.5rem 0 2r
 .ft-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:3rem;align-items:start}
 .ft-mark{font-size:1.3rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--on-ink);line-height:1}
 .ft-sub{font-size:.5rem;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-top:5px;font-weight:700}
-.ft-cred{font-size:.78rem;letter-spacing:.06em;color:var(--on-ink-mut);margin-top:1.2rem}
+.ft-cred{font-size:.78rem;letter-spacing:.06em;color:var(--on-ink-mut);margin-top:1.2rem;line-height:1.7}
+.ft-cred span{display:block}
 .ft-h{font-size:.95rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--on-ink);margin-bottom:1rem}
 .ft-col a,.ft-col p{display:block;font-size:.9rem;color:var(--on-ink-mut);text-decoration:none;padding:.28rem 0;transition:color .2s}
 .ft-col a:hover{color:var(--accent)}
